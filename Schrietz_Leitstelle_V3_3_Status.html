@@ -1,0 +1,136 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Schrietz Leitstelle V3.3 (V3.2 + Status)</title>
+<style>
+body{margin:0;font-family:Arial}
+header{background:#c62828;color:white;padding:10px}
+#main{display:flex;height:calc(100vh - 50px)}
+#map{flex:1;position:relative;overflow:auto;background:#ddd}
+#sidebar{width:380px;background:#f3f3f3;padding:10px;overflow:auto}
+.marker{position:absolute;width:24px;height:24px;border-radius:50%;background:red;color:white;text-align:center;line-height:24px}
+.card{background:white;border:1px solid #ccc;padding:8px;margin:8px 0}
+input,button,select{width:100%;padding:8px;margin:4px 0}
+.vehicle,.incident{border:1px solid #ccc;padding:5px;margin:5px 0}
+#log{height:120px;overflow:auto;background:#111;color:#0f0;padding:6px}
+.status{color:white;padding:3px 6px;border-radius:4px;display:inline-block;margin:4px 0}
+</style>
+</head>
+<body>
+<header>🚒 Feuerwehr Schrietz Leitstelle V3.3</header>
+<div id="main">
+<div id="map"><img id="mapimg" style="display:block;max-width:none"></div>
+<div id="sidebar">
+
+<input type="file" id="upload">
+
+<div class="card">
+<h3>🚒 Fahrzeug hinzufügen</h3>
+<input id="fname" placeholder="HLF 20">
+<button onclick="placing=true">Auf Karte setzen</button>
+</div>
+
+<div class="card"><h3>📋 Fahrzeuge</h3><div id="vehicles"></div></div>
+
+<div class="card">
+<h3>🚨 Einsatz hinzufügen</h3>
+<input id="ename" placeholder="Wohnungsbrand">
+<input id="eort" placeholder="Ort">
+<button onclick="addIncident()">Einsatz erstellen</button>
+</div>
+
+<div class="card"><h3>📟 Einsatzliste</h3><div id="incidents"></div></div>
+<div class="card"><h3>📡 Funk</h3><div id="log"></div></div>
+
+</div></div>
+
+<script>
+let placing=false,c=0,incidentId=0;
+let vehicles=[], incidents=[];
+
+const statuses={
+"1":["S1 Einsatzbereit über Funk","green"],
+"2":["S2 Einsatzbereit auf Wache","blue"],
+"3":["S3 Unterwegs","goldenrod"],
+"4":["S4 Einsatzort","orange"],
+"5":["S5 Sprechwunsch","purple"],
+"6":["S6 Nicht einsatzbereit","black"],
+"7":["S7 Patient aufgenommen","brown"],
+"8":["S8 Am Zielort","teal"],
+"9":["S9 Dringender Sprechwunsch","red"]
+};
+
+function log(t){document.getElementById("log").innerHTML+=t+"<br>";}
+
+document.getElementById("upload").onchange=e=>{
+ let r=new FileReader();
+ r.onload=()=>document.getElementById("mapimg").src=r.result;
+ r.readAsDataURL(e.target.files[0]);
+};
+
+document.getElementById("map").onclick=e=>{
+ if(!placing || e.target.id!=="mapimg") return;
+ c++;
+ let m=document.createElement("div");
+ m.className="marker"; m.innerText=c;
+ let r=e.target.getBoundingClientRect();
+ m.style.left=(e.clientX-r.left)+"px";
+ m.style.top=(e.clientY-r.top)+"px";
+ document.getElementById("map").appendChild(m);
+
+ let n=document.getElementById("fname").value || ("Fahrzeug "+c);
+ vehicles.push({id:c,name:n,marker:m,status:"2"});
+ renderVehicles();
+ placing=false;
+};
+
+function renderVehicles(){
+ document.getElementById("vehicles").innerHTML = vehicles.map(v=>{
+ let s=statuses[v.status];
+ return `<div class='vehicle'>
+ 🚒 <b>${v.name}</b><br>
+ <span class='status' style='background:${s[1]}'>${s[0]}</span><br>
+ <select onchange='changeStatus(${v.id},this.value)'>
+ ${Object.keys(statuses).map(k=>`<option value="${k}" ${k==v.status?"selected":""}>${statuses[k][0]}</option>`).join("")}
+ </select>
+ <button onclick='removeVehicle(${v.id})'>🗑️ Fahrzeug löschen</button>
+ </div>`;
+ }).join("");
+}
+
+function changeStatus(id,val){
+ let v=vehicles.find(x=>x.id===id);
+ if(v){v.status=val; renderVehicles();}
+}
+
+function removeVehicle(id){
+ let i=vehicles.findIndex(v=>v.id===id);
+ if(i>=0){vehicles[i].marker.remove(); vehicles.splice(i,1); renderVehicles();}
+}
+
+function addIncident(){
+ let n=document.getElementById("ename").value;
+ let o=document.getElementById("eort").value;
+ if(!n) return;
+ incidentId++;
+ incidents.push({id:incidentId,name:n,ort:o});
+ renderIncidents();
+ log("Neuer Einsatz: "+n+" | Ort: "+o);
+ document.getElementById("ename").value="";
+ document.getElementById("eort").value="";
+}
+
+function renderIncidents(){
+ document.getElementById("incidents").innerHTML =
+ incidents.map(i=>`<div class='incident'>🚨 <b>${i.name}</b><br>📍 ${i.ort}<br>
+ <button onclick='removeIncident(${i.id})'>🗑️ Einsatz löschen</button></div>`).join("");
+}
+
+function removeIncident(id){
+ incidents=incidents.filter(i=>i.id!==id);
+ renderIncidents();
+}
+</script>
+</body></html>
